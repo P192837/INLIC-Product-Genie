@@ -5,16 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Staff AI Knowledge Assistant</title>
   <link rel="icon" href="data:," />
-
-  <!-- Decode static importmap from Base64 so URLs are never stripped -->
-  <script>
-    const decodedMap = atob("eyJpbXBvcnRzIjp7InRocmUiOiJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL3RocmVAMC4xODYuMC9idWlsZC90aHJlZS5tb2R1bGUuanMvK2VzbSIsInRocmUvYWRkb25zLyI6Imh0dHBzOi8vY2RuLmpzZGVsaXZyLm5ldC9ucG0vdGhyZWVAMC4xODYuMC9leGFtcGxlcy9qc20vIn19");
-    const s = document.createElement("script");
-    s.type = "importmap";
-    s.textContent = decodedMap;
-    document.currentScript.after(s);
-  </script>
-
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; }
@@ -132,6 +122,7 @@
     // 2. LOAD PDF & 3D AVATAR IN THE BACKGROUND
     async function loadResources() {
       const cdn = "https://" + ["cdn", "jsdelivr", "net"].join(".");
+      const esm = "https://" + ["esm", "sh"].join(".");
 
       // Load PDF.js
       try {
@@ -151,11 +142,10 @@
         transcriptEl.innerHTML = `<span style="color:#f87171">PDF Error: ${err.message}. Check that knowledge.pdf is in the same GitHub folder.</span>`;
       }
 
-      // Load TalkingHead 3D Avatar from official npm package (@met4citizen/talkinghead@1.8.2)
+      // Load TalkingHead via esm.sh (automatically bundles Three.js with zero importmap needed)
       try {
         statusEl.textContent = "Loading 3D Avatar...";
-        const thBase = cdn + "/npm/@met4citizen/talkinghead@1.8.2";
-        const mod = await import(thBase + "/modules/talkinghead.mjs");
+        const mod = await import(esm + "/@met4citizen/talkinghead@1.8.2/modules/talkinghead.mjs");
         head = new mod.TalkingHead(avatarNode, {
           ttsEndpoint: "https://" + ["example", "com"].join("."),
           lipsyncModules: ["en"],
