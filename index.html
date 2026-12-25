@@ -24,7 +24,7 @@
     #question-input { flex: 1; }
   </style>
 
-  <!-- Load Three.js, TalkingHead v1.8, and PDF.js -->
+  <!-- Load Three.js, TalkingHead v1.8, and PDF.js with full CDN paths -->
   <script type="importmap">
   {
     "imports": {
@@ -71,8 +71,25 @@
     const statusEl = document.getElementById("status");
     const transcriptEl = document.getElementById("transcript");
     const avatarNode = document.getElementById("avatar-container");
+    const apiKeyInput = document.getElementById("api-key");
 
-    // 1. Automatically extract all text from knowledge.pdf
+    // 1. Setup Save Key button immediately so it always responds
+    apiKeyInput.value = localStorage.getItem("staff_gemini_key") || "";
+    document.getElementById("save-key-btn").addEventListener("click", () => {
+      const val = apiKeyInput.value.trim();
+      if (!val) {
+        alert("Please paste your Gemini API Key first.");
+        return;
+      }
+      localStorage.setItem("staff_gemini_key", val);
+      const prevText = statusEl.textContent;
+      statusEl.textContent = "API Key saved locally!";
+      setTimeout(() => {
+        statusEl.textContent = KNOWLEDGE_BASE ? "Ready (PDF Loaded)" : prevText;
+      }, 2000);
+    });
+
+    // 2. Automatically extract all text from knowledge.pdf
     async function loadPdfKnowledge() {
       try {
         const pdf = await pdfjsLib.getDocument(PDF_FILENAME).promise;
@@ -90,7 +107,7 @@
       }
     }
 
-    // 2. Initialize 3D Talking Avatar
+    // 3. Initialize 3D Talking Avatar
     const head = new TalkingHead(avatarNode, {
       lipsyncModules: ["en"],
       cameraView: "upper",
@@ -117,21 +134,11 @@
       document.visibilityState === "visible" ? head.start() : head.stop();
     });
 
-    // 3. API Key Management
-    const apiKeyInput = document.getElementById("api-key");
-    apiKeyInput.value = localStorage.getItem("staff_gemini_key") || "";
-
-    document.getElementById("save-key-btn").addEventListener("click", () => {
-      localStorage.setItem("staff_gemini_key", apiKeyInput.value.trim());
-      statusEl.textContent = "API Key saved locally!";
-      setTimeout(() => (statusEl.textContent = "Ready"), 2000);
-    });
-
     // 4. Gemini API Call + Voice Output
     async function askQuestion(question) {
       const apiKey = localStorage.getItem("staff_gemini_key");
       if (!apiKey) {
-        alert("Please paste your Gemini API key in the top-right box first.");
+        alert("Please paste your Gemini API key in the top-right box and click Save Key first.");
         return;
       }
       if (!KNOWLEDGE_BASE) {
@@ -144,21 +151,19 @@
       transcriptEl.innerHTML = `<strong>You:</strong> ${question}<br><em>Thinking...</em>`;
 
       try {
-        const response = await fetch(
-          `https://googleapis.com{apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: {
-                parts: [{
-                  text: `You are a helpful internal staff assistant. Answer questions using ONLY the provided Knowledge Base. Keep answers concise (2-4 spoken sentences) and natural for voice output—do not use markdown bullets, asterisks, or URLs. If the answer is not in the Knowledge Base, say you do not have that information.\n\nKNOWLEDGE BASE:\n${KNOWLEDGE_BASE}`
-                }]
-              },
-              contents: [{ role: "user", parts: [{ text: question }] }]
-            })
-          }
-        );
+        const endpoint = "https://googleapis.com" + encodeURIComponent(apiKey);
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{
+                text: `You are a helpful internal staff assistant. Answer questions using ONLY the provided Knowledge Base. Keep answers concise (2-4 spoken sentences) and natural for voice output—do not use markdown bullets, asterisks, or URLs. If the answer is not in the Knowledge Base, say you do not have that information.\n\nKNOWLEDGE BASE:\n${KNOWLEDGE_BASE}`
+              }]
+            },
+            contents: [{ role: "user", parts: [{ text: question }] }]
+          })
+        });
 
         const data = await response.json();
         if (data.error) throw new Error(data.error.message);
@@ -183,7 +188,7 @@
       head.speakText(text);
 
       utterance.onend = () => {
-        statusEl.textContent = "Ready";
+        statusEl.textContent = "Ready (PDF Loaded)";
       };
       window.speechSynthesis.speak(utterance);
     }
