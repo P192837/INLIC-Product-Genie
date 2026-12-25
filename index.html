@@ -210,13 +210,24 @@
       }
     }
 
-    function speakWithAvatar(text) {
+        function speakWithAvatar(text) {
       window.speechSynthesis.cancel();
       statusEl.textContent = "Speaking...";
 
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "en-US";
+      const voices = window.speechSynthesis.getVoices();
+
+      // Prioritize Indian English or standard English female voices
+      const femaleVoice =
+        voices.find(v => /neerja|heera|zira|hazel|susan|aria|jenny|samantha|victoria|google uk english female|female/i.test(v.name) && /en/i.test(v.lang)) ||
+        voices.find(v => /en-IN|en-US|en-GB/i.test(v.lang) && !/david|mark|ravi|george|male/i.test(v.name));
+
+      if (femaleVoice) {
+        utterance.voice = femaleVoice;
+      }
+      utterance.lang = femaleVoice ? femaleVoice.lang : "en-IN";
       utterance.rate = 1.0;
+      utterance.pitch = 1.05;
 
       if (head) head.speakText(text, { avatarMute: true });
 
@@ -225,6 +236,10 @@
       };
       window.speechSynthesis.speak(utterance);
     }
+
+    // Preload browser voices immediately when the page opens
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+
   </script>
 </body>
 </html>
