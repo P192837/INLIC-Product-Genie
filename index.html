@@ -119,12 +119,11 @@
       micBtn.textContent = "Mic Unsupported";
     }
 
-    // 2. LOAD PDF & MALE 3D AVATAR
+    // 2. LOAD PDF & FAST MALE 3D AVATAR (avatarsdk.glb)
     async function loadResources() {
       const cdn = "https://" + ["cdn", "jsdelivr", "net"].join(".");
       const esm = "https://" + ["esm", "sh"].join(".");
 
-      // Load PDF.js
       try {
         statusEl.textContent = "Loading PDF...";
         const pdfjsLib = await import(cdn + "/npm/pdfjs-dist@4.10.38/+esm");
@@ -142,7 +141,6 @@
         transcriptEl.innerHTML = `<span style="color:#f87171">PDF Error: ${err.message}. Check that knowledge.pdf is in the same GitHub folder.</span>`;
       }
 
-      // Load Male 3D Avatar (mpfb.glb)
       try {
         statusEl.textContent = "Loading Male 3D Avatar...";
         const mod = await import(esm + "/@met4citizen/talkinghead@1.8.2/modules/talkinghead.mjs");
@@ -153,7 +151,7 @@
           cameraDistance: 0.4
         });
         await head.showAvatar({
-          url: cdn + "/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb",
+          url: cdn + "/gh/met4citizen/TalkingHead@main/avatars/avatarsdk.glb",
           body: "M",
           avatarMood: "neutral",
           lipsyncLang: "en"
@@ -217,14 +215,11 @@
       const utterance = new SpeechSynthesisUtterance(text);
       const voices = window.speechSynthesis.getVoices();
 
-      // Prioritize Indian English or standard English male voices
       const maleVoice =
         voices.find(v => /prabhat|ravi|david|mark|george|daniel|ryan|guy|google uk english male|male/i.test(v.name) && /en/i.test(v.lang)) ||
         voices.find(v => /en-IN|en-US|en-GB/i.test(v.lang) && !/neerja|heera|zira|hazel|susan|aria|jenny|samantha|female/i.test(v.name));
 
-      if (maleVoice) {
-        utterance.voice = maleVoice;
-      }
+      if (maleVoice) utterance.voice = maleVoice;
       utterance.lang = maleVoice ? maleVoice.lang : "en-IN";
       utterance.rate = 1.0;
       utterance.pitch = 0.95;
@@ -237,3 +232,9 @@
       window.speechSynthesis.speak(utterance);
     }
 
+    window.speechSynthesis.onvoiceschanged = function () {
+      window.speechSynthesis.getVoices();
+    };
+  </script>
+</body>
+</html>
