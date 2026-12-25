@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Staff AI Knowledge Assistant</title>
   <link rel="icon" href="data:," />
+
+  <!-- Static ImportMap using esm.sh so URLs remain intact -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh",
+      "three/addons/": "https://esm.sh"
+    }
+  }
+  </script>
+
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; }
@@ -62,7 +73,7 @@
     let KNOWLEDGE_BASE = "";
     let head = null;
 
-    // 1. WIRE UP ALL BUTTONS FIRST (Guaranteed to work immediately)
+    // 1. WIRE UP ALL BUTTONS FIRST
     apiKeyInput.value = localStorage.getItem("staff_gemini_key") || "";
     saveKeyBtn.onclick = function () {
       const val = apiKeyInput.value.trim();
