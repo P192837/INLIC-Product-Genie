@@ -6,7 +6,6 @@
   <title>Staff AI Knowledge Assistant</title>
   <link rel="icon" href="data:," />
 
-  <!-- Static ImportMap using esm.sh so URLs remain intact -->
   <script type="importmap">
   {
     "imports": {
@@ -152,17 +151,18 @@
         transcriptEl.innerHTML = `<span style="color:#f87171">PDF Error: ${err.message}. Check that knowledge.pdf is in the same GitHub folder.</span>`;
       }
 
-      // Load TalkingHead 3D Avatar
+      // Load TalkingHead 3D Avatar (@v1.4 tag)
       try {
         statusEl.textContent = "Loading 3D Avatar...";
-        const mod = await import(cdn + "/gh/met4citizen/TalkingHead@1.4/modules/talkinghead.mjs");
+        const mod = await import(cdn + "/gh/met4citizen/TalkingHead@v1.4/modules/talkinghead.mjs");
         head = new mod.TalkingHead(avatarNode, {
+          ttsEndpoint: "https://" + ["example", "com"].join("."),
           lipsyncModules: ["en"],
           cameraView: "upper",
           cameraDistance: 0.4
         });
         await head.showAvatar({
-          url: cdn + "/gh/met4citizen/TalkingHead@1.4/avatars/brunette.glb",
+          url: cdn + "/gh/met4citizen/TalkingHead@v1.4/avatars/brunette.glb",
           body: "F",
           avatarMood: "neutral",
           lipsyncLang: "en"
@@ -227,7 +227,8 @@
       utterance.lang = "en-US";
       utterance.rate = 1.0;
 
-      if (head) head.speakText(text);
+      // Drive lip-sync visemes silently while browser speechSynthesis plays audio
+      if (head) head.speakText(text, { avatarMute: true });
 
       utterance.onend = function () {
         statusEl.textContent = "Ready (PDF Loaded)";
