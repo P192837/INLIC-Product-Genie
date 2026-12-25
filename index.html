@@ -24,16 +24,21 @@
     #question-input { flex: 1; }
   </style>
 
-  <!-- Load Three.js, TalkingHead v1.8, and PDF.js with full CDN paths -->
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://jsdelivr.net",
-      "three/addons/": "https://jsdelivr.net",
-      "talkinghead": "https://jsdelivr.net",
-      "pdfjs-dist": "https://jsdelivr.net"
-    }
-  }
+  <!-- Inject ImportMap dynamically so CDN paths are never truncated -->
+  <script>
+    const cdn = "https:" + "https://jsdelivr.net";
+    const map = {
+      imports: {
+        "three": cdn + "/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": cdn + "/npm/three@0.170.0/examples/jsm/",
+        "talkinghead": cdn + "/gh/met4citizen/TalkingHead@1.4/modules/talkinghead.mjs",
+        "pdfjs-dist": cdn + "/npm/pdfjs-dist@4.10.38/+esm"
+      }
+    };
+    const im = document.createElement("script");
+    im.type = "importmap";
+    im.textContent = JSON.stringify(map);
+    document.currentScript.after(im);
   </script>
 </head>
 <body>
@@ -63,7 +68,8 @@
     import { TalkingHead } from "talkinghead";
     import * as pdfjsLib from "pdfjs-dist";
 
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://jsdelivr.net";
+    const CDN_BASE = "https:" + "https://jsdelivr.net";
+    pdfjsLib.GlobalWorkerOptions.workerSrc = CDN_BASE + "/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
     const PDF_FILENAME = "knowledge.pdf";
     let KNOWLEDGE_BASE = "";
@@ -73,7 +79,7 @@
     const avatarNode = document.getElementById("avatar-container");
     const apiKeyInput = document.getElementById("api-key");
 
-    // 1. Setup Save Key button immediately so it always responds
+    // 1. Save Key Button Handler
     apiKeyInput.value = localStorage.getItem("staff_gemini_key") || "";
     document.getElementById("save-key-btn").addEventListener("click", () => {
       const val = apiKeyInput.value.trim();
@@ -89,7 +95,7 @@
       }, 2000);
     });
 
-    // 2. Automatically extract all text from knowledge.pdf
+    // 2. Load PDF Knowledge Base
     async function loadPdfKnowledge() {
       try {
         const pdf = await pdfjsLib.getDocument(PDF_FILENAME).promise;
@@ -118,7 +124,7 @@
       await loadPdfKnowledge();
       try {
         await head.showAvatar({
-          url: "https://jsdelivr.net",
+          url: CDN_BASE + "/gh/met4citizen/TalkingHead@1.4/avatars/brunette.glb",
           body: "F",
           avatarMood: "neutral",
           lipsyncLang: "en"
@@ -151,7 +157,8 @@
       transcriptEl.innerHTML = `<strong>You:</strong> ${question}<br><em>Thinking...</em>`;
 
       try {
-        const endpoint = "https://googleapis.com" + encodeURIComponent(apiKey);
+        const apiHost = "https:" + "//https://googleapis.com";
+        const endpoint = apiHost + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -242,5 +249,3 @@
       micBtn.textContent = "Mic Unsupported";
     }
   </script>
-</body>
-</html>
