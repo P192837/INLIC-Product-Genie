@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Staff AI Knowledge Assistant</title>
+  <link rel="icon" href="data:," />
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; }
@@ -24,9 +25,9 @@
     #question-input { flex: 1; }
   </style>
 
-  <!-- Inject ImportMap dynamically so CDN paths are never truncated -->
   <script>
-    const cdn = "https:" + "https://jsdelivr.net";
+    const host = ["cdn", "jsdelivr", "net"].join(".");
+    const cdn = "https://" + host;
     const map = {
       imports: {
         "three": cdn + "/npm/three@0.170.0/build/three.module.js",
@@ -68,7 +69,8 @@
     import { TalkingHead } from "talkinghead";
     import * as pdfjsLib from "pdfjs-dist";
 
-    const CDN_BASE = "https:" + "https://jsdelivr.net";
+    const CDN_HOST = ["cdn", "jsdelivr", "net"].join(".");
+    const CDN_BASE = "https://" + CDN_HOST;
     pdfjsLib.GlobalWorkerOptions.workerSrc = CDN_BASE + "/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
     const PDF_FILENAME = "knowledge.pdf";
@@ -157,8 +159,8 @@
       transcriptEl.innerHTML = `<strong>You:</strong> ${question}<br><em>Thinking...</em>`;
 
       try {
-        const apiHost = "https:" + "//https://googleapis.com";
-        const endpoint = apiHost + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+        const apiDomain = ["generativelanguage", "googleapis", "com"].join(".");
+        const endpoint = "https://" + apiDomain + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -245,7 +247,3 @@
         micBtn.textContent = "🎤 Ask by Voice";
       };
     } else {
-      micBtn.disabled = true;
-      micBtn.textContent = "Mic Unsupported";
-    }
-  </script>
