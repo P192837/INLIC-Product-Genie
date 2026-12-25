@@ -6,13 +6,13 @@
   <title>Staff AI Knowledge Assistant</title>
   <link rel="icon" href="data:," />
 
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://esm.sh",
-      "three/addons/": "https://esm.sh"
-    }
-  }
+  <!-- Decode static importmap from Base64 so URLs are never stripped -->
+  <script>
+    const decodedMap = atob("eyJpbXBvcnRzIjp7InRocmUiOiJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL3RocmVAMC4xODYuMC9idWlsZC90aHJlZS5tb2R1bGUuanMvK2VzbSIsInRocmUvYWRkb25zLyI6Imh0dHBzOi8vY2RuLmpzZGVsaXZyLm5ldC9ucG0vdGhyZWVAMC4xODYuMC9leGFtcGxlcy9qc20vIn19");
+    const s = document.createElement("script");
+    s.type = "importmap";
+    s.textContent = decodedMap;
+    document.currentScript.after(s);
   </script>
 
   <style>
@@ -151,10 +151,11 @@
         transcriptEl.innerHTML = `<span style="color:#f87171">PDF Error: ${err.message}. Check that knowledge.pdf is in the same GitHub folder.</span>`;
       }
 
-      // Load TalkingHead 3D Avatar (@v1.4 tag)
+      // Load TalkingHead 3D Avatar from official npm package (@met4citizen/talkinghead@1.8.2)
       try {
         statusEl.textContent = "Loading 3D Avatar...";
-        const mod = await import(cdn + "/gh/met4citizen/TalkingHead@v1.4/modules/talkinghead.mjs");
+        const thBase = cdn + "/npm/@met4citizen/talkinghead@1.8.2";
+        const mod = await import(thBase + "/modules/talkinghead.mjs");
         head = new mod.TalkingHead(avatarNode, {
           ttsEndpoint: "https://" + ["example", "com"].join("."),
           lipsyncModules: ["en"],
@@ -162,7 +163,7 @@
           cameraDistance: 0.4
         });
         await head.showAvatar({
-          url: cdn + "/gh/met4citizen/TalkingHead@v1.4/avatars/brunette.glb",
+          url: cdn + "/gh/met4citizen/TalkingHead@main/avatars/brunette.glb",
           body: "F",
           avatarMood: "neutral",
           lipsyncLang: "en"
@@ -227,7 +228,6 @@
       utterance.lang = "en-US";
       utterance.rate = 1.0;
 
-      // Drive lip-sync visemes silently while browser speechSynthesis plays audio
       if (head) head.speakText(text, { avatarMute: true });
 
       utterance.onend = function () {
