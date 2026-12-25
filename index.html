@@ -91,7 +91,7 @@
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
-      recognition.lang = "en-US";
+      recognition.lang = "en-IN";
       recognition.interimResults = false;
 
       micBtn.onclick = function () {
@@ -119,7 +119,7 @@
       micBtn.textContent = "Mic Unsupported";
     }
 
-    // 2. LOAD PDF & 3D AVATAR IN THE BACKGROUND
+    // 2. LOAD PDF & MALE 3D AVATAR
     async function loadResources() {
       const cdn = "https://" + ["cdn", "jsdelivr", "net"].join(".");
       const esm = "https://" + ["esm", "sh"].join(".");
@@ -142,9 +142,9 @@
         transcriptEl.innerHTML = `<span style="color:#f87171">PDF Error: ${err.message}. Check that knowledge.pdf is in the same GitHub folder.</span>`;
       }
 
-      // Load TalkingHead via esm.sh (automatically bundles Three.js with zero importmap needed)
+      // Load Male 3D Avatar (mpfb.glb)
       try {
-        statusEl.textContent = "Loading 3D Avatar...";
+        statusEl.textContent = "Loading Male 3D Avatar...";
         const mod = await import(esm + "/@met4citizen/talkinghead@1.8.2/modules/talkinghead.mjs");
         head = new mod.TalkingHead(avatarNode, {
           ttsEndpoint: "https://" + ["example", "com"].join("."),
@@ -153,8 +153,8 @@
           cameraDistance: 0.4
         });
         await head.showAvatar({
-          url: cdn + "/gh/met4citizen/TalkingHead@main/avatars/brunette.glb",
-          body: "F",
+          url: cdn + "/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb",
+          body: "M",
           avatarMood: "neutral",
           lipsyncLang: "en"
         });
@@ -166,7 +166,7 @@
     }
     loadResources();
 
-    // 3. GEMINI API + VOICE OUTPUT
+    // 3. GEMINI API + MALE VOICE OUTPUT
     async function askQuestion(question) {
       const apiKey = localStorage.getItem("staff_gemini_key");
       if (!apiKey) {
@@ -210,24 +210,24 @@
       }
     }
 
-        function speakWithAvatar(text) {
+    function speakWithAvatar(text) {
       window.speechSynthesis.cancel();
       statusEl.textContent = "Speaking...";
 
       const utterance = new SpeechSynthesisUtterance(text);
       const voices = window.speechSynthesis.getVoices();
 
-      // Prioritize Indian English or standard English female voices
-      const femaleVoice =
-        voices.find(v => /neerja|heera|zira|hazel|susan|aria|jenny|samantha|victoria|google uk english female|female/i.test(v.name) && /en/i.test(v.lang)) ||
-        voices.find(v => /en-IN|en-US|en-GB/i.test(v.lang) && !/david|mark|ravi|george|male/i.test(v.name));
+      // Prioritize Indian English or standard English male voices
+      const maleVoice =
+        voices.find(v => /prabhat|ravi|david|mark|george|daniel|ryan|guy|google uk english male|male/i.test(v.name) && /en/i.test(v.lang)) ||
+        voices.find(v => /en-IN|en-US|en-GB/i.test(v.lang) && !/neerja|heera|zira|hazel|susan|aria|jenny|samantha|female/i.test(v.name));
 
-      if (femaleVoice) {
-        utterance.voice = femaleVoice;
+      if (maleVoice) {
+        utterance.voice = maleVoice;
       }
-      utterance.lang = femaleVoice ? femaleVoice.lang : "en-IN";
+      utterance.lang = maleVoice ? maleVoice.lang : "en-IN";
       utterance.rate = 1.0;
-      utterance.pitch = 1.05;
+      utterance.pitch = 0.95;
 
       if (head) head.speakText(text, { avatarMute: true });
 
@@ -237,9 +237,3 @@
       window.speechSynthesis.speak(utterance);
     }
 
-    // Preload browser voices immediately when the page opens
-    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
-
-  </script>
-</body>
-</html>
