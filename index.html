@@ -24,23 +24,6 @@
     #controls { display: flex; gap: 8px; }
     #question-input { flex: 1; }
   </style>
-
-  <script>
-    const host = ["cdn", "jsdelivr", "net"].join(".");
-    const cdn = "https://" + host;
-    const map = {
-      imports: {
-        "three": cdn + "/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": cdn + "/npm/three@0.170.0/examples/jsm/",
-        "talkinghead": cdn + "/gh/met4citizen/TalkingHead@1.4/modules/talkinghead.mjs",
-        "pdfjs-dist": cdn + "/npm/pdfjs-dist@4.10.38/+esm"
-      }
-    };
-    const im = document.createElement("script");
-    im.type = "importmap";
-    im.textContent = JSON.stringify(map);
-    document.currentScript.after(im);
-  </script>
 </head>
 <body>
 
@@ -48,101 +31,140 @@
     <h1>Staff Knowledge Assistant</h1>
     <div id="key-bar">
       <input type="password" id="api-key" placeholder="Paste Gemini API Key" />
-      <button id="save-key-btn">Save Key</button>
+      <button id="save-key-btn" type="button">Save Key</button>
     </div>
   </header>
 
   <div id="avatar-container">
-    <div id="status">Loading Avatar & PDF...</div>
+    <div id="status">Initializing...</div>
   </div>
 
   <div id="chat-panel">
-    <div id="transcript">Click the microphone button and ask a question about your documents.</div>
+    <div id="transcript">Click the microphone button or type a question below.</div>
     <div id="controls">
-      <button id="mic-btn" title="Ask with voice">🎤 Ask by Voice</button>
+      <button id="mic-btn" type="button">🎤 Ask by Voice</button>
       <input type="text" id="question-input" placeholder="Or type your question here..." />
-      <button id="send-btn">Send</button>
+      <button id="send-btn" type="button">Send</button>
     </div>
   </div>
 
-  <script type="module">
-    import { TalkingHead } from "talkinghead";
-    import * as pdfjsLib from "pdfjs-dist";
-
-    const CDN_HOST = ["cdn", "jsdelivr", "net"].join(".");
-    const CDN_BASE = "https://" + CDN_HOST;
-    pdfjsLib.GlobalWorkerOptions.workerSrc = CDN_BASE + "/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
-
-    const PDF_FILENAME = "knowledge.pdf";
-    let KNOWLEDGE_BASE = "";
-
+  <script>
     const statusEl = document.getElementById("status");
     const transcriptEl = document.getElementById("transcript");
     const avatarNode = document.getElementById("avatar-container");
     const apiKeyInput = document.getElementById("api-key");
+    const saveKeyBtn = document.getElementById("save-key-btn");
+    const micBtn = document.getElementById("mic-btn");
+    const questionInput = document.getElementById("question-input");
+    const sendBtn = document.getElementById("send-btn");
 
-    // 1. Save Key Button Handler
+    const PDF_FILENAME = "knowledge.pdf";
+    let KNOWLEDGE_BASE = "";
+    let head = null;
+
+    // 1. WIRE UP ALL BUTTONS FIRST (Guaranteed to work immediately)
     apiKeyInput.value = localStorage.getItem("staff_gemini_key") || "";
-    document.getElementById("save-key-btn").addEventListener("click", () => {
+    saveKeyBtn.onclick = function () {
       const val = apiKeyInput.value.trim();
       if (!val) {
         alert("Please paste your Gemini API Key first.");
         return;
       }
       localStorage.setItem("staff_gemini_key", val);
-      const prevText = statusEl.textContent;
-      statusEl.textContent = "API Key saved locally!";
-      setTimeout(() => {
-        statusEl.textContent = KNOWLEDGE_BASE ? "Ready (PDF Loaded)" : prevText;
-      }, 2000);
-    });
+      alert("API Key saved!");
+    };
 
-    // 2. Load PDF Knowledge Base
-    async function loadPdfKnowledge() {
+    sendBtn.onclick = function () {
+      const q = questionInput.value;
+      questionInput.value = "";
+      askQuestion(q);
+    };
+
+    questionInput.onkeydown = function (e) {
+      if (e.key === "Enter") {
+        const q = questionInput.value;
+        questionInput.value = "";
+        askQuestion(q);
+      }
+    };
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+
+      micBtn.onclick = function () {
+        window.speechSynthesis.cancel();
+        recognition.start();
+        micBtn.classList.add("listening");
+        micBtn.textContent = "🛑 Listening...";
+        statusEl.textContent = "Listening...";
+      };
+
+      recognition.onresult = function (event) {
+        askQuestion(event.results[0][0].transcript);
+      };
+
+      recognition.onerror = function (event) {
+        statusEl.textContent = "Mic error: " + event.error;
+      };
+
+      recognition.onend = function () {
+        micBtn.classList.remove("listening");
+        micBtn.textContent = "🎤 Ask by Voice";
+      };
+    } else {
+      micBtn.disabled = true;
+      micBtn.textContent = "Mic Unsupported";
+    }
+
+    // 2. LOAD PDF & 3D AVATAR IN THE BACKGROUND
+    async function loadResources() {
+      const cdn = "https://" + ["cdn", "jsdelivr", "net"].join(".");
+
+      // Load PDF.js
       try {
+        statusEl.textContent = "Loading PDF...";
+        const pdfjsLib = await import(cdn + "/npm/pdfjs-dist@4.10.38/+esm");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = cdn + "/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
         const pdf = await pdfjsLib.getDocument(PDF_FILENAME).promise;
         let fullText = "";
         for (let i = 1; i <= pdf.numPages; i++) {
           const page = await pdf.getPage(i);
           const content = await page.getTextContent();
-          const pageText = content.items.map(item => item.str).join(" ");
-          fullText += `\n--- Page ${i} ---\n` + pageText;
+          fullText += "\n" + content.items.map(item => item.str).join(" ");
         }
         KNOWLEDGE_BASE = fullText;
       } catch (err) {
-        console.error("PDF load error:", err);
-        transcriptEl.innerHTML = `<span style="color:#f87171">Could not load ${PDF_FILENAME}. Make sure it is uploaded in the exact same folder as index.html.</span>`;
+        console.error("PDF Error:", err);
+        transcriptEl.innerHTML = `<span style="color:#f87171">PDF Error: ${err.message}. Check that knowledge.pdf is in the same GitHub folder.</span>`;
       }
-    }
 
-    // 3. Initialize 3D Talking Avatar
-    const head = new TalkingHead(avatarNode, {
-      lipsyncModules: ["en"],
-      cameraView: "upper",
-      cameraDistance: 0.4
-    });
-
-    async function initApp() {
-      await loadPdfKnowledge();
+      // Load TalkingHead 3D Avatar
       try {
+        statusEl.textContent = "Loading 3D Avatar...";
+        const mod = await import(cdn + "/gh/met4citizen/TalkingHead@1.4/modules/talkinghead.mjs");
+        head = new mod.TalkingHead(avatarNode, {
+          lipsyncModules: ["en"],
+          cameraView: "upper",
+          cameraDistance: 0.4
+        });
         await head.showAvatar({
-          url: CDN_BASE + "/gh/met4citizen/TalkingHead@1.4/avatars/brunette.glb",
+          url: cdn + "/gh/met4citizen/TalkingHead@1.4/avatars/brunette.glb",
           body: "F",
           avatarMood: "neutral",
           lipsyncLang: "en"
         });
         statusEl.textContent = KNOWLEDGE_BASE ? "Ready (PDF Loaded)" : "Ready (PDF Missing)";
       } catch (err) {
-        statusEl.textContent = "Avatar load failed: " + err.message;
+        console.error("Avatar Error:", err);
+        statusEl.textContent = "Avatar Error: " + err.message;
       }
     }
-    initApp();
+    loadResources();
 
-    document.addEventListener("visibilitychange", () => {
-      document.visibilityState === "visible" ? head.start() : head.stop();
-    });
-
-    // 4. Gemini API Call + Voice Output
+    // 3. GEMINI API + VOICE OUTPUT
     async function askQuestion(question) {
       const apiKey = localStorage.getItem("staff_gemini_key");
       if (!apiKey) {
@@ -150,10 +172,10 @@
         return;
       }
       if (!KNOWLEDGE_BASE) {
-        alert("Knowledge PDF is still loading or missing.");
+        alert("Knowledge PDF is not loaded yet.");
         return;
       }
-      if (!question.trim()) return;
+      if (!question || !question.trim()) return;
 
       statusEl.textContent = "Thinking...";
       transcriptEl.innerHTML = `<strong>You:</strong> ${question}<br><em>Thinking...</em>`;
@@ -181,7 +203,7 @@
         transcriptEl.innerHTML = `<strong>You:</strong> ${question}<br><strong>Assistant:</strong> ${answer}`;
         speakWithAvatar(answer);
       } catch (err) {
-        statusEl.textContent = "Error";
+        statusEl.textContent = "API Error";
         transcriptEl.innerHTML = `<span style="color:#f87171">Error: ${err.message}</span>`;
       }
     }
@@ -194,56 +216,13 @@
       utterance.lang = "en-US";
       utterance.rate = 1.0;
 
-      head.speakText(text);
+      if (head) head.speakText(text);
 
-      utterance.onend = () => {
+      utterance.onend = function () {
         statusEl.textContent = "Ready (PDF Loaded)";
       };
       window.speechSynthesis.speak(utterance);
     }
-
-    // 5. Voice & Text Input Handlers
-    const micBtn = document.getElementById("mic-btn");
-    const questionInput = document.getElementById("question-input");
-    const sendBtn = document.getElementById("send-btn");
-
-    sendBtn.addEventListener("click", () => {
-      askQuestion(questionInput.value);
-      questionInput.value = "";
-    });
-
-    questionInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        askQuestion(questionInput.value);
-        questionInput.value = "";
-      }
-    });
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.lang = "en-US";
-      recognition.interimResults = false;
-
-      micBtn.addEventListener("click", () => {
-        window.speechSynthesis.cancel();
-        recognition.start();
-        micBtn.classList.add("listening");
-        micBtn.textContent = "🛑 Listening...";
-        statusEl.textContent = "Listening...";
-      });
-
-      recognition.onresult = (event) => {
-        const spokenText = event.results[0][0].transcript;
-        askQuestion(spokenText);
-      };
-
-      recognition.onerror = (event) => {
-        statusEl.textContent = "Mic error: " + event.error;
-      };
-
-      recognition.onend = () => {
-        micBtn.classList.remove("listening");
-        micBtn.textContent = "🎤 Ask by Voice";
-      };
-    } else {
+  </script>
+</body>
+</html>
